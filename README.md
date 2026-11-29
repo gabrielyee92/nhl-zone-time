@@ -36,7 +36,7 @@ Built with Streamlit, Plotly and Pandas.
 python -m unittest discover tests
 ```
 
-All tests run offline in about 15 seconds. Run them before every commit.
+All 40 tests run offline in about 15-30 seconds. Run them before every commit.
 
 ## Run the app locally
 
@@ -47,6 +47,9 @@ streamlit run streamlit_app.py
 
 It opens at http://localhost:8501. The first load fetches the current season (about 30-60 s);
 after that it is cached for 6 hours. Use **Refresh data now** in the sidebar to force an update.
+
+While the app is running it may not notice code changes (the project lives in a OneDrive folder).
+After editing a `.py` file, stop the app (Ctrl+C) and run `streamlit run streamlit_app.py` again.
 
 ## Deploy to Streamlit Community Cloud
 
