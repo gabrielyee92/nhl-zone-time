@@ -1,5 +1,5 @@
 """
-NHL Zone Time Analytics - Streamlit dashboard.
+Hockey Analytics Hub - Streamlit app.
 
 Run locally:   streamlit run streamlit_app.py
 All data access goes through dashboard/data.py; model logic stays in nhl_zone_model.py.
@@ -7,12 +7,13 @@ All data access goes through dashboard/data.py; model logic stays in nhl_zone_mo
 
 import streamlit as st
 
-st.set_page_config(page_title="NHL Zone Time Analytics", page_icon="🏒", layout="wide",
+APP_NAME = "Hockey Analytics Hub"
+
+st.set_page_config(page_title=APP_NAME, page_icon="🏒", layout="wide",
                    initial_sidebar_state="expanded")
 
 from dashboard import data, theme  # noqa: E402
-from dashboard.views import (overview, prediction_center, statistics, team_explorer,  # noqa: E402
-                             trends)
+from dashboard.views import overview, prediction_lab, team_explorer, trends  # noqa: E402
 
 theme.register_plotly()
 theme.inject_css()
@@ -24,18 +25,16 @@ PAGES = [
             url_path="overview", default=True),
     st.Page(lambda: team_explorer.render(d), title="Team Explorer", icon=":material/search:",
             url_path="team"),
-    st.Page(lambda: prediction_center.render(d), title="Prediction Center",
-            icon=":material/insights:", url_path="predictions"),
-    st.Page(lambda: statistics.render(d), title="Statistical Analysis",
-            icon=":material/functions:", url_path="statistics"),
     st.Page(lambda: trends.render(d), title="Historical Trends", icon=":material/timeline:",
             url_path="trends"),
+    st.Page(lambda: prediction_lab.render(d), title="Prediction Lab", icon=":material/science:",
+            url_path="prediction-lab"),
 ]
 page = st.navigation(PAGES)
 
 with st.sidebar:
-    st.markdown("### 🏒 NHL Zone Time")
-    st.caption("Where the puck spends the game, and what the model expects.")
+    st.markdown(f"### 🏒 {APP_NAME}")
+    st.caption("NHL team analytics from EDGE puck tracking, with model predictions clearly labeled.")
     st.divider()
 
 page.run()

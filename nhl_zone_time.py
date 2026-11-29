@@ -50,12 +50,17 @@ def get_current_teams():
 
     # The stats API maps abbreviations to the numeric team IDs that EDGE needs.
     all_teams = get_json(f"{STATS_API}/team")["data"]
-    teams = {}
+    best = {}
     for t in all_teams:
         abbrev = t.get("triCode")
-        if abbrev in active:
-            teams[abbrev] = {"id": t["id"], "name": active[abbrev]}
-    return teams
+        if abbrev not in active:
+            continue
+        # Several ids can share an abbreviation (UTA = Utah Hockey Club 59 and Utah
+        # Mammoth 68). Prefer the one whose name matches the standings, then the newest id.
+        score = (t.get("fullName") == active[abbrev], t["id"])
+        if abbrev not in best or score > best[abbrev][0]:
+            best[abbrev] = (score, t["id"])
+    return {abbrev: {"id": team_id, "name": active[abbrev]} for abbrev, (_, team_id) in best.items()}
 
 
 def get_zone_time(team_id, season=None, game_type=2):

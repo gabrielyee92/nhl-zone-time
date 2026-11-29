@@ -23,6 +23,7 @@ Usage:
 """
 
 import argparse
+import calendar
 import csv
 import datetime
 import json
@@ -142,7 +143,10 @@ def same_date_in(season, today):
     """Today's month/day mapped into the given season (e.g. Nov 26 -> 2024-11-26)."""
     start_year, end_year = season // 10000, season % 10000
     year = start_year if today[5:7] >= "08" else end_year
-    return f"{year}{today[4:]}"
+    month_day = today[5:]
+    if month_day == "02-29" and not calendar.isleap(year):
+        month_day = "02-28"  # Feb 29 doesn't exist in that year
+    return f"{year}-{month_day}"
 
 
 def stats_to_date(season, until, cache):
@@ -152,6 +156,9 @@ def stats_to_date(season, until, cache):
     if live:
         cache.pop(key, None)
         return fetch_team_stats(season, until)
+    # Keep only today's snapshot per season, so the cache file doesn't grow every day.
+    for old in [k for k in cache if k.startswith(f"todate|{season}|") and k != key]:
+        del cache[old]
     if key not in cache:
         print(f"Downloading {season} stats up to {until} ...", file=sys.stderr)
         stats = fetch_team_stats(season, until)
@@ -264,10 +271,19 @@ def forecast_rows(full_rows, seasons, today, cache, alphas):
     return rows
 
 
+MIN_FORECAST_SEASONS = 2  # leave-one-season-out needs at least one season to train on
+
+
 def compute_forecast(full_rows, seasons, current, today, cache, alphas, models, now_rows):
-    """End-of-season forecast plus its backtest. Returns a dict; prints nothing."""
+    """End-of-season forecast plus its backtest. Returns a dict; prints nothing.
+
+    Returns None when there isn't enough history to train and test it - e.g. in
+    early October, when past seasons hadn't played any games yet by this date.
+    """
     rows = forecast_rows(full_rows, seasons, today, cache, alphas)
     hist = [r for r in rows if r["season"] != current and r["oz_pct"] is not None]
+    if len({r["season"] for r in hist}) < MIN_FORECAST_SEASONS:
+        return None
     live = [r for r in rows if r["season"] == current]
     for r in live:  # use the expected model trained on all past full seasons
         stats = next((n for n in now_rows if n["team_id"] == r["team_id"]), None)
@@ -400,10 +416,16 @@ def fit_all(rows, seasons, current, cache, today=None, forecast=True):
         })
     res["preds"].sort(key=lambda p: -p["expected_oz"])
 
+    res["forecast_note"] = None
     if forecast and now:
         today = today or datetime.date.today().isoformat()
         res["forecast"] = compute_forecast(train, seasons, current, today, cache,
                                            res["alpha"], models, now)
+        if res["forecast"] is None:
+            res["forecast_note"] = (
+                f"Forecast not available yet: fewer than {MIN_FORECAST_SEASONS} past seasons "
+                f"had games played by {today[5:]}, so it can't be trained and tested. "
+                "It will appear once the season is a little further along.")
     return res
 
 
@@ -458,6 +480,8 @@ def main():
     if res["forecast"]:
         print_forecast(res["forecast"], current)
         forecast = res["forecast"]["forecast"]
+    elif res["forecast_note"]:
+        print("\n" + res["forecast_note"])
     save_cache(cache)
 
     if args.csv:
