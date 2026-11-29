@@ -1,8 +1,18 @@
-# NHL Zone Time Analytics
+# Hockey Analytics Hub
 
-Where the puck spends the game for every NHL team (offensive, neutral and defensive zone time
-from NHL EDGE puck tracking), what a ridge regression model expects it to be, and where each team
-is forecast to finish. Includes an interactive Streamlit dashboard.
+A web-based NHL team analytics platform. It shows where the puck spends the game for every team
+(offensive, neutral and defensive zone time from NHL EDGE puck tracking) alongside team stats,
+what a ridge regression model expects zone time to be, and where each team is forecast to finish.
+Built with Streamlit, Plotly and Pandas.
+
+## Sections
+
+| Section | What it shows |
+|---|---|
+| **Overview** | League-wide rankings and comparisons for a chosen season and game situation. |
+| **Team Explorer** | One team: zone time, model view, situation splits, season history, stat profile, and side-by-side comparison with other teams. |
+| **Historical Trends** | Team × season heatmap, team lines over time, season-to-season change, unusual seasons. |
+| **Prediction Lab** | Model predictions vs actual, end-of-season forecast, accuracy on unseen seasons, and how the model thinks (coefficients and correlations). |
 
 ## Project layout
 
@@ -13,12 +23,21 @@ is forecast to finish. Includes an interactive Streamlit dashboard.
 | `nhl_zone_live.py` | Re-runs everything when EDGE updates (watch mode or `--once` for Task Scheduler). |
 | `nhl_zone_excel.py` | Builds the Excel workbook with charts. |
 | `zone_model_cache.json` | Downloaded data for completed seasons. **Commit this**: the dashboard reads it so it doesn't re-download history. |
-| `streamlit_app.py` | Dashboard entry point (sidebar navigation). |
-| `dashboard/data.py` | The only bridge between the dashboard and the model/APIs. All caching lives here. |
+| `streamlit_app.py` | App entry point: name, sidebar navigation, data status. |
+| `dashboard/data.py` | The only bridge between the app and the model/APIs. All caching lives here. |
 | `dashboard/theme.py` | Dark theme, Plotly template, ACTUAL / MODEL / DERIVED labels. |
-| `dashboard/views/*.py` | The five pages: Overview, Team Explorer, Prediction Center, Statistical Analysis, Historical Trends. |
+| `dashboard/views/*.py` | One file per section: `overview`, `team_explorer`, `trends`, `prediction_lab` (+ shared helpers in `common`). |
+| `tests/` | Automated checks: `test_model.py` (model math, dates, cache, team lookup) and `test_pages.py` (every section renders). Run offline. |
 
-## Run the dashboard locally
+## Run the tests
+
+```bash
+python -m unittest discover tests
+```
+
+All tests run offline in about 15 seconds. Run them before every commit.
+
+## Run the app locally
 
 ```bash
 pip install -r requirements.txt

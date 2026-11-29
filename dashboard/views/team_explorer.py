@@ -3,8 +3,10 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from dashboard import theme
-from dashboard.data import FEATURE_INFO, FEATURES, SITUATIONS, season_label, team_details
-from dashboard.views.common import add_ranks, gp_note, limitations, season_rows
+from dashboard.data import (FEATURE_INFO, FEATURES, SITUATIONS, TARGET_LABEL, season_label,
+                            team_details)
+from dashboard.views.common import (add_ranks, fmt_season, gp_note, limitations, season_options,
+                                    season_rows)
 
 
 def render(d):
@@ -154,4 +156,40 @@ def render(d):
     fig.add_vline(x=50, line_dash="dot", line_color=theme.MUTED)
     fig.update_xaxes(range=[0, 110], title="Percentile")
     theme.chart(fig, 420)
+
+    _compare(d, name)
     limitations(d)
+
+
+def _compare(d, name):
+    """Side-by-side z-scores for the selected team and up to 3 others (formerly on Statistical Analysis)."""
+    h = d["history"]
+    theme.section("Compare with other teams", "derived",
+                  "z-score = how many standard deviations a team is from that season's league average "
+                  "(0 = average). Computed within the chosen season.")
+    opts = season_options(d)
+    s1, s2 = st.columns([1, 3])
+    season = s1.selectbox("Season", opts, format_func=fmt_season(d), key="te_cmp_season")
+    sdf = h[h["season"] == season]
+    names = sorted(sdf["name"])
+    default = [name] if name in names else names[:1]
+    picks = s2.multiselect("Teams (up to 4)", names, default=default, max_selections=4,
+                           key=f"te_cmp_{name}_{season}")
+    if not picks:
+        return
+    cols = ["oz_pct", "dz_pct"] + FEATURES
+    labels = {c: FEATURE_INFO[c][0] if c in FEATURE_INFO else TARGET_LABEL[c] for c in cols}
+    z = (sdf[cols] - sdf[cols].mean()) / sdf[cols].std(ddof=0)
+    z["name"] = sdf["name"]
+    fig = go.Figure()
+    for n in picks:
+        zr = z[z["name"] == n].iloc[0]
+        fig.add_bar(x=[labels[c] for c in cols], y=[zr[c] for c in cols], name=n)
+    fig.add_hline(y=0, line_color=theme.MUTED)
+    fig.update_layout(barmode="group")
+    fig.update_xaxes(tickangle=-35)
+    fig.update_yaxes(title="z-score")
+    theme.chart(fig, 460)
+    raw = sdf[sdf["name"].isin(picks)].set_index("name")[cols].T
+    raw.index = [labels[c] for c in raw.index]
+    st.dataframe(raw.round(3), width="stretch")
