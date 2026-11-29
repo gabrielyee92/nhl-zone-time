@@ -22,6 +22,7 @@ Built with Streamlit, Plotly and Pandas.
 | `nhl_zone_model.py` | Builds the training data (2021-22 onward), fits the ridge model, validates it, predicts the current season and forecasts end-of-season values. `fit_all()` returns everything as data; `main()` prints it. |
 | `nhl_zone_live.py` | Re-runs everything when EDGE updates (watch mode or `--once` for Task Scheduler). |
 | `nhl_zone_excel.py` | Builds the Excel workbook with charts. |
+| `player_game_logs.py` | Finds a player (name, accents optional, or `--id`) and prints their game-by-game stats for a season with a summary; `--csv` saves every game. Skaters and goalies. Not part of the web app yet. Example: `python player_game_logs.py mcdavid --last 20`. |
 | `zone_model_cache.json` | Downloaded data for completed seasons. **Commit this**: the dashboard reads it so it doesn't re-download history. |
 | `streamlit_app.py` | App entry point: name, sidebar navigation, data status. |
 | `dashboard/data.py` | The only bridge between the app and the model/APIs. All caching lives here. |
