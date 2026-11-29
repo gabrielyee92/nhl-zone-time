@@ -28,10 +28,12 @@ SITUATIONS = {"all": "All situations", "es": "Even strength", "pp": "Power play"
 
 # name, unit ("share" = stored as 0-1 fraction), plain-English description
 FEATURE_INFO = {
-    "corsi_pct": ("Shot attempt share (Corsi %)", "share",
-                  "Share of all shot attempts in the team's games that the team took."),
-    "zone_start_pct": ("5v5 offensive-zone faceoff share", "share",
-                       "Share of 5-on-5 non-neutral faceoffs taken in the offensive zone."),
+    # NHL's satPct is NOT all-situations: in a test game it read 60.0% while the team took
+    # 61.9% of all attempts. The NHL lists it with its 5-on-5 stats, so it is labelled 5-on-5.
+    "corsi_pct": ("Corsi % (5-on-5)", "share",
+                  "Share of 5-on-5 shot attempts (shots, misses and blocked shots) that the team took."),
+    "zone_start_pct": ("Offensive-zone start % (5-on-5)", "share",
+                       "NHL's 5-on-5 zone start percentage: how often shifts start in the offensive zone."),
     "faceoff_pct": ("Faceoff win %", "share", "Share of faceoffs won."),
     "shots_for_pg": ("Shots for per game", "count", "Shots on goal taken per game."),
     "shots_against_pg": ("Shots against per game", "count", "Shots on goal allowed per game."),
@@ -43,6 +45,26 @@ FEATURE_INFO = {
     "blocks_p60": ("Blocked shots per 60", "count", "Opponent shots blocked per 60 minutes."),
 }
 FEATURES = list(zm.FEATURES)
+
+# Which direction is "good", used for ranks and colors. None = neither (style or usage,
+# e.g. more offensive-zone starts reflects how a coach deploys players, not quality).
+HIGHER_IS_BETTER = {
+    "corsi_pct": True, "zone_start_pct": None, "faceoff_pct": True, "shots_for_pg": True,
+    "shots_against_pg": False, "pp_pct": True, "pk_pct": True, "hits_p60": None,
+    "takeaways_p60": True, "giveaways_p60": False, "blocks_p60": None,
+}
+
+# Extra team stats shown in Team Explorer (not used by the model). Downloaded per season,
+# only when a page asks for them. {stats endpoint: {our column: NHL field}}
+EXTRA_FIELDS = {
+    "powerplay": {"pp_goals": "powerPlayGoalsFor", "pp_opps": "ppOpportunities",
+                  "sh_goals_against": "shGoalsAgainst"},
+    "penaltykill": {"ppga": "ppGoalsAgainst", "times_sh": "timesShorthanded",
+                    "sh_goals_for": "shGoalsFor"},
+    "faceoffpercentages": {"oz_fo": "offensiveZoneFaceoffs", "nz_fo": "neutralZoneFaceoffs",
+                           "dz_fo": "defensiveZoneFaceoffs", "oz_fo_win": "offensiveZoneFaceoffPct",
+                           "nz_fo_win": "neutralZoneFaceoffPct", "dz_fo_win": "defensiveZoneFaceoffPct"},
+}
 
 # NHL team ids that belong to the same franchise, mapped to the current id.
 # Utah Hockey Club (59, 2024-25) was renamed Utah Mammoth (68, 2025-26 on).
@@ -180,7 +202,51 @@ def team_details(team_id, season, current):
     return fn(int(team_id), int(season))
 
 
+def _fetch_extras(season):
+    """All teams' EXTRA_FIELDS for one season as a DataFrame (raises RuntimeError if offline)."""
+    teams = {}
+    for endpoint, fields in EXTRA_FIELDS.items():
+        url = (f"{zt.STATS_API}/team/{endpoint}?limit=50"
+               f"&cayenneExp=seasonId={season}%20and%20gameTypeId=2")
+        for row in zt.get_json(url)["data"]:
+            t = teams.setdefault(row["teamId"], {"team_id": row["teamId"], "name": row["teamFullName"]})
+            for col, field in fields.items():
+                t[col] = row.get(field)
+    df = pd.DataFrame(list(teams.values()))
+    if df.empty:
+        return None
+    total = df[["oz_fo", "nz_fo", "dz_fo"]].sum(axis=1)
+    for z in ("oz", "nz", "dz"):
+        df[f"{z}_fo_share"] = df[f"{z}_fo"] / total * 100  # DERIVED from NHL counts
+        df[f"{z}_fo_win"] = df[f"{z}_fo_win"] * 100
+    return df
+
+
+def _extras(season):
+    try:
+        return _fetch_extras(season)
+    except (RuntimeError, KeyError, ValueError):
+        return None
+
+
+@st.cache_data(ttl=None, show_spinner="Downloading team stats...")
+def _extras_past(season):
+    return _extras(season)
+
+
+@st.cache_data(ttl=LIVE_TTL, show_spinner="Downloading team stats...")
+def _extras_live(season):
+    return _extras(season)
+
+
+def team_extras(season, current):
+    """Power play / penalty kill counts and faceoffs by zone for every team (None if unavailable)."""
+    fn = _extras_live if season == current else _extras_past
+    return fn(int(season))
+
+
 def refresh_live():
     load.clear()
     current_situations.clear()
     _details_live.clear()
+    _extras_live.clear()

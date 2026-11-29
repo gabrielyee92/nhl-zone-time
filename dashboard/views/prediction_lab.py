@@ -16,11 +16,7 @@ import streamlit as st
 
 from dashboard import theme
 from dashboard.data import FEATURE_INFO, FEATURES, TARGET_LABEL, season_label
-from dashboard.views.common import fmt_season, limitations, season_options, short_name
-
-
-def _label(col):
-    return FEATURE_INFO[col][0] if col in FEATURE_INFO else TARGET_LABEL[col]
+from dashboard.views.common import fmt_season, limitations, season_options, short_name, stat_label
 
 
 def render(d):
@@ -208,7 +204,7 @@ def _model_internals(d, target):
                   "others fixed.")
     par = d["params"][target]
     coef = pd.Series(par["coef"]).sort_values(key=np.abs)
-    fig = go.Figure(go.Bar(x=coef.values, y=[_label(f) for f in coef.index], orientation="h",
+    fig = go.Figure(go.Bar(x=coef.values, y=[stat_label(f) for f in coef.index], orientation="h",
                            marker_color=[theme.GOOD if v > 0 else theme.BAD for v in coef.values],
                            text=[f"{v:+.2f}" for v in coef.values], textposition="outside",
                            hovertemplate="%{y}: %{x:+.3f} pts per 1 SD<extra></extra>"))
@@ -223,7 +219,7 @@ def _model_internals(d, target):
         effect = par["coef"][f]
         direction = "more" if effect > 0 else "less"
         rows.append({
-            "Stat": _label(f),
+            "Stat": stat_label(f),
             "1 SD equals": f"{sd:.2f}{' pts' if share else ''}",
             "Effect (pts)": round(effect, 2),
             "Plain English": f"A team {sd:.2f}{' pts' if share else ''} higher on this stat is predicted to "
@@ -252,7 +248,7 @@ def _model_internals(d, target):
                   "-1 = move opposite, 0 = no linear relationship.")
     cols = ["oz_pct", "dz_pct"] + FEATURES
     corr = df[cols].corr()
-    labels = [_label(c) for c in cols]
+    labels = [stat_label(c) for c in cols]
     fig = go.Figure(go.Heatmap(z=corr.values, x=labels, y=labels, zmin=-1, zmax=1,
                                colorscale="RdBu", text=corr.round(2).values, texttemplate="%{text}",
                                textfont=dict(size=10),
@@ -263,7 +259,7 @@ def _model_internals(d, target):
 
     theme.section("One stat at a time", "derived")
     a, b = st.columns(2)
-    feat = a.selectbox("Stat", FEATURES, format_func=_label, key="pl_feat")
+    feat = a.selectbox("Stat", FEATURES, format_func=stat_label, key="pl_feat")
     zone = b.selectbox("Zone time", ["oz_pct", "dz_pct", "nz_pct"], format_func=TARGET_LABEL.get,
                        key="pl_zone")
     scale = 100 if FEATURE_INFO[feat][1] == "share" else 1
@@ -280,8 +276,8 @@ def _model_internals(d, target):
     fig.add_scatter(x=xs, y=slope * xs + intercept, mode="lines", name="Linear fit",
                     line=dict(color=theme.TEXT, dash="dash"))
     unit = " (%)" if scale == 100 else ""
-    fig.update_xaxes(title=_label(feat) + unit)
+    fig.update_xaxes(title=stat_label(feat) + unit)
     fig.update_yaxes(title=TARGET_LABEL[zone] + " (NHL EDGE)")
     theme.chart(fig, 460)
-    st.caption(f"r = {r:.2f}, n = {len(df)}. Fit: each +1{'pt' if unit else ''} in {_label(feat).lower()} "
+    st.caption(f"r = {r:.2f}, n = {len(df)}. Fit: each +1{'pt' if unit else ''} in {stat_label(feat).lower()} "
                f"goes with {slope:+.2f} pts of {TARGET_LABEL[zone].lower()}. {FEATURE_INFO[feat][2]}")

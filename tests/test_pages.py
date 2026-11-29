@@ -12,6 +12,7 @@ import os
 import unittest
 from unittest import mock
 
+import pandas as pd
 from streamlit.testing.v1 import AppTest
 
 import nhl_zone_model as zm
@@ -88,9 +89,38 @@ class TestPages(unittest.TestCase):
 
     def test_team_explorer(self):
         at = self.page("team_explorer")
+        self.assertEqual([t.label for t in at.tabs], ["Team stats", "Zone time", "Season history", "Compare"])
+        labels = [m.label for m in at.metric]
+        for expected in ("Corsi % (5-on-5)", "Offensive-zone start % (5-on-5)", "Faceoff win %",
+                         "Shots for per game", "Shots against per game", "Power play %", "Penalty kill %"):
+            self.assertIn(expected, labels)
+        # Extras are "offline" in this test class: the page must say so, not crash.
+        self.assertTrue(any("could not be downloaded" in c.value for c in at.caption))
+
         at.sidebar.selectbox(key="te_team").set_value("Utah Mammoth")
         self._run(at)
         self.assertIn("Utah Mammoth", at.subheader[0].value)
+        # Utah's 2024-25 season was played under another team id (Utah Hockey Club).
+        at.selectbox(key="te_stats_season_68").set_value(20242025)
+        at.selectbox(key="te_hist_stat").set_value("corsi_pct")
+        self._run(at)
+
+    def test_team_explorer_with_extra_stats(self):
+        from dashboard import data
+        rows, _, current, _ = load_cached()
+        fake = pd.DataFrame([{  # test-only numbers, same for every team
+            "team_id": r["team_id"], "name": r["name"], "pp_goals": 10, "pp_opps": 40,
+            "sh_goals_against": 1, "ppga": 8, "times_sh": 38, "sh_goals_for": 2,
+            "oz_fo": 400, "nz_fo": 300, "dz_fo": 300, "oz_fo_win": 50.0, "nz_fo_win": 50.0,
+            "dz_fo_win": 50.0, "oz_fo_share": 40.0, "nz_fo_share": 30.0, "dz_fo_share": 30.0}
+            for r in rows if r["season"] == current])
+        data._extras_live.clear()
+        try:
+            with mock.patch.object(data, "_fetch_extras", return_value=fake):
+                at = self.page("team_explorer")
+            self.assertTrue(any("10 goals on 40 opportunities" in c.value for c in at.caption))
+        finally:
+            data._extras_live.clear()
 
     def test_historical_trends(self):
         at = self.page("trends")

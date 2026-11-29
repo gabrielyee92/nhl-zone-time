@@ -10,7 +10,7 @@ Built with Streamlit, Plotly and Pandas.
 | Section | What it shows |
 |---|---|
 | **Overview** | League-wide rankings and comparisons for a chosen season and game situation. |
-| **Team Explorer** | One team: zone time, model view, situation splits, season history, stat profile, and side-by-side comparison with other teams. |
+| **Team Explorer** | One team, in tabs. **Team stats:** Corsi % (5-on-5), offensive-zone start % (5-on-5), faceoffs (overall and by zone), shots for/against, power play and penalty kill with league ranks, plus league scatter charts. **Zone time:** model view and situation splits. **Season history:** any stat over time vs the league average and range. **Compare:** z-scores against other teams. |
 | **Historical Trends** | Team × season heatmap, team lines over time, season-to-season change, unusual seasons. |
 | **Prediction Lab** | Model predictions vs actual, end-of-season forecast, accuracy on unseen seasons, and how the model thinks (coefficients and correlations). |
 
@@ -97,3 +97,6 @@ for them, and completed seasons are cached permanently.
 - The forecast is backtested by calendar date, does not use actual zone time to date, and its 80%
   range (±1.28 × RMSE) has not been calibration-checked.
 - Coefficients show association, not causation; several predictors are strongly correlated.
+- The NHL's Corsi field (`satPct`) is not all-situations (checked against one game's shot attempts),
+  and the NHL lists it with its 5-on-5 stats, so it is labelled 5-on-5. Faceoff-by-zone shares are
+  all situations, calculated from NHL faceoff counts.

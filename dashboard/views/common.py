@@ -3,7 +3,26 @@
 import pandas as pd
 import streamlit as st
 
-from dashboard.data import season_label
+from dashboard.data import FEATURE_INFO, TARGET_LABEL, season_label
+
+
+def stat_label(col):
+    """Display name for a model stat or zone-time column."""
+    return FEATURE_INFO[col][0] if col in FEATURE_INFO else TARGET_LABEL[col]
+
+
+def stat_scale(col):
+    """Multiplier to show a column in display units (0-1 shares become percentages)."""
+    return 100 if col in FEATURE_INFO and FEATURE_INFO[col][1] == "share" else 1
+
+
+def fmt_stat(col, value):
+    """'59.1%' for percentages and zone time, '32.2' for per-game / per-60 counts."""
+    if pd.isna(value):
+        return "-"
+    v = value * stat_scale(col)
+    is_pct = col in TARGET_LABEL or stat_scale(col) == 100
+    return f"{v:.1f}%" if is_pct else f"{v:.1f}"
 
 
 def short_name(name):
