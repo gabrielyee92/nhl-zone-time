@@ -77,7 +77,7 @@ def render(d):
     fc = d["forecast"]
     theme.section("End-of-season forecast", "model")
     if not fc:
-        st.warning("Forecast unavailable (current-season or stats-to-date data could not be loaded).")
+        st.warning(d.get("forecast_note") or "Forecast unavailable.")
     else:
         w = fc["weight"][target]
         st.caption(f"Combines last season's actual {tl} (weight ≈ {1 - w:.0%}) with this season's expected "

@@ -101,6 +101,9 @@ def load():
         res = zm.fit_all(rows, seasons, current, cache, forecast=False)
     if res["forecast"] is None:
         status["forecast_ok"] = False
+    forecast_note = res.get("forecast_note") or (
+        None if res["forecast"] else
+        "Forecast unavailable: current-season or stats-to-date data could not be loaded.")
 
     history = pd.DataFrame(rows)
     history["nz_pct"] = 100 - history["oz_pct"] - history["dz_pct"]
@@ -120,7 +123,7 @@ def load():
         "history": history, "cv": cv, "preds": pd.DataFrame(res["preds"]),
         "alpha": res["alpha"], "metrics": res["metrics"],
         "params": {t: _model_params(m) for t, m in res["models"].items()},
-        "forecast": None,
+        "forecast": None, "forecast_note": forecast_note,
     }
     fc = res["forecast"]
     if fc:
