@@ -17,6 +17,7 @@ from streamlit.testing.v1 import AppTest
 
 import nhl_zone_model as zm
 import nhl_zone_time as zt
+import player_game_logs as pgl
 from tests.test_model import CACHE, load_cached
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -54,6 +55,7 @@ class TestPages(unittest.TestCase):
             mock.patch.object(zm, "build_dataset", side_effect=lambda s, c, cache: list(rows)),
             mock.patch.object(zm, "stats_to_date", side_effect=fake_stats_to_date),
             mock.patch.object(zt, "get_json", side_effect=offline),
+            mock.patch.object(pgl, "get_json", side_effect=offline),  # imported by name there
         ]
         for p in cls.patches:
             p.start()
@@ -75,10 +77,70 @@ class TestPages(unittest.TestCase):
                                                default_timeout=TIMEOUT))
 
     # ---- the app shell
-    def test_app_shell_uses_new_name_and_four_sections(self):
+    def test_app_shell_uses_new_name(self):
         at = self._run(AppTest.from_file(APP, default_timeout=TIMEOUT))
         self.assertEqual(at.title[0].value, "League Overview")
         self.assertIn("Hockey Analytics Hub", at.sidebar.markdown[0].value)
+
+    # ---- Player Explorer
+    def _clear_player_caches(self):
+        from dashboard import data
+        for fn in (data.player_teams, data.team_roster, data.player_profile,
+                   data._game_log_live, data._game_log_past):
+            fn.clear()
+
+    def test_player_explorer_offline(self):
+        self._clear_player_caches()
+        at = self.page("player_explorer")
+        self.assertTrue(any("could not be downloaded" in w.value for w in at.warning))
+
+    def test_player_explorer_skater_and_goalie(self):
+        from tests.test_player_game_logs import GOALIE_GAMES, ROSTERS, SKATER_GAMES
+        rows, _, current, _ = load_cached()
+        prev = current - 10001  # e.g. 20262027 -> 20252026
+        landing = {  # test-only profiles with official-style season totals
+            11: {"firstName": {"default": "Tim"}, "lastName": {"default": "Stützle"}, "position": "C",
+                 "sweaterNumber": 18, "currentTeamAbbrev": "AAA", "seasonTotals": [
+                     {"leagueAbbrev": "NHL", "season": prev, "gameTypeId": 2, "gamesPlayed": 80, "goals": 30,
+                      "assists": 40, "points": 70, "teamName": {"default": "Team A"}},
+                     {"leagueAbbrev": "NHL", "season": current, "gameTypeId": 2, "gamesPlayed": 2, "goals": 2,
+                      "assists": 2, "points": 4, "teamName": {"default": "Team A"}}]},
+            12: {"firstName": {"default": "Sam"}, "lastName": {"default": "Smith"}, "position": "G",
+                 "sweaterNumber": 30, "currentTeamAbbrev": "AAA", "seasonTotals": [
+                     {"leagueAbbrev": "NHL", "season": current, "gameTypeId": 2, "gamesPlayed": 3, "wins": 1,
+                      "losses": 0, "otLosses": 1, "shotsAgainst": 60, "goalsAgainst": 4,
+                      "teamName": {"default": "Team A"}}]},
+        }
+
+        def fake(url, retries=3):
+            if "/roster/" in url:
+                return ROSTERS[url.split("/roster/")[1].split("/")[0]]
+            pid = int(url.split("/player/")[1].split("/")[0])
+            if "/landing" in url:
+                return landing[pid]
+            return {"gameLog": list(GOALIE_GAMES if pid == 12 else SKATER_GAMES)}
+
+        self._clear_player_caches()
+        teams = {"AAA": {"name": "Team A"}, "BBB": {"name": "Team B"}}
+        try:
+            with mock.patch.object(pgl, "get_json", side_effect=fake), \
+                 mock.patch.object(zt, "get_current_teams", return_value=teams):
+                at = self.page("player_explorer")
+                self.assertEqual([t.label for t in at.tabs], ["Season", "Game log", "Career"])
+                at.sidebar.selectbox(key="pe_player_AAA").set_value(11)
+                self._run(at)
+                self.assertIn("Tim Stützle", at.subheader[0].value)
+                metrics = {m.label: m.value for m in at.metric}
+                self.assertEqual(metrics["Points"], "4")
+                self.assertEqual(metrics["Shooting %"], "25.0%")
+
+                at.sidebar.selectbox(key="pe_player_AAA").set_value(12)  # the goalie
+                self._run(at)
+                metrics = {m.label: m.value for m in at.metric}
+                self.assertEqual(metrics["Record"], "1-0-1")
+                self.assertEqual(metrics["Save %"], "0.933")
+        finally:
+            self._clear_player_caches()
 
     # ---- each section
     def test_overview(self):

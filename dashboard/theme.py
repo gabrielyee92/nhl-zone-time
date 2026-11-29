@@ -57,10 +57,12 @@ def section(title, kind=None, caption=None):
         st.caption(caption)
 
 
-def legend_note():
+def legend_note(model=True):
+    """Key for the ACTUAL / MODEL / DERIVED tags. model=False on pages with no model output."""
+    model_part = f"{badge('model')} model output &nbsp; " if model else ""
     st.markdown(
-        f"{badge('actual')} NHL data &nbsp; {badge('model')} model output &nbsp; "
-        f"{badge('derived')} calculated from NHL data (averages, ranks, z-scores)",
+        f"{badge('actual')} NHL data &nbsp; {model_part}"
+        f"{badge('derived')} calculated from NHL data (averages, ranks, rates)",
         unsafe_allow_html=True)
 
 

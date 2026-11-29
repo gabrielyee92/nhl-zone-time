@@ -13,7 +13,8 @@ st.set_page_config(page_title=APP_NAME, page_icon="🏒", layout="wide",
                    initial_sidebar_state="expanded")
 
 from dashboard import data, theme  # noqa: E402
-from dashboard.views import overview, prediction_lab, team_explorer, trends  # noqa: E402
+from dashboard.views import (overview, player_explorer, prediction_lab, team_explorer,  # noqa: E402
+                             trends)
 
 theme.register_plotly()
 theme.inject_css()
@@ -25,6 +26,8 @@ PAGES = [
             url_path="overview", default=True),
     st.Page(lambda: team_explorer.render(d), title="Team Explorer", icon=":material/search:",
             url_path="team"),
+    st.Page(lambda: player_explorer.render(d), title="Player Explorer", icon=":material/person:",
+            url_path="player"),
     st.Page(lambda: trends.render(d), title="Historical Trends", icon=":material/timeline:",
             url_path="trends"),
     st.Page(lambda: prediction_lab.render(d), title="Prediction Lab", icon=":material/science:",
