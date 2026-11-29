@@ -69,6 +69,16 @@ class TestStatHelpers(unittest.TestCase):
         self.assertEqual(common.fmt_stat("oz_pct", 41.23), "41.2%")
         self.assertEqual(common.fmt_stat("corsi_pct", float("nan")), "-")
 
+    def test_colors_follow_which_direction_is_good(self):
+        self.assertEqual(common.stat_colorscale("corsi_pct"), "RdYlGn")          # higher is better
+        self.assertEqual(common.stat_colorscale("dz_pct"), "RdYlGn_r")           # lower is better
+        self.assertEqual(common.stat_colorscale("zone_start_pct"), "Blues")      # neither
+
+    def test_every_stat_has_a_direction_and_label(self):
+        for col in common.ALL_STATS:
+            self.assertIn(col, data.HIGHER_IS_BETTER)
+            self.assertTrue(common.stat_label(col))
+
     def test_corsi_is_labelled_five_on_five(self):
         self.assertIn("5-on-5", common.stat_label("corsi_pct"))
 

@@ -122,10 +122,20 @@ class TestPages(unittest.TestCase):
         finally:
             data._extras_live.clear()
 
-    def test_historical_trends(self):
+    def test_historical_trends_any_stat(self):
         at = self.page("trends")
-        at.sidebar.radio(key="ht_metric").set_value("dz_pct")
-        self._run(at)
+        cases = {  # stat -> label expected on the first "biggest mover" card
+            "dz_pct": "Biggest improvement",          # zone time, lower is better (+ model misses)
+            "corsi_pct": "Biggest improvement",       # team stat, higher is better
+            "shots_against_pg": "Biggest improvement",  # team stat, lower is better
+            "zone_start_pct": "Biggest increase",     # neither direction is "better"
+        }
+        for stat, first_card in cases.items():
+            with self.subTest(stat=stat):
+                at.sidebar.selectbox(key="ht_stat").set_value(stat)
+                self._run(at)
+                self.assertEqual(at.title[0].value, "Historical Trends")
+                self.assertEqual(at.metric[0].label, first_card)
 
     def test_prediction_lab(self):
         at = self.page("prediction_lab")

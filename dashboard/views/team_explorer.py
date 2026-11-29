@@ -17,8 +17,9 @@ import streamlit as st
 from dashboard import theme
 from dashboard.data import (FEATURE_INFO, FEATURES, HIGHER_IS_BETTER, SITUATIONS, season_label,
                             team_details, team_extras)
-from dashboard.views.common import (add_ranks, fmt_season, fmt_stat, gp_note, limitations,
-                                    season_options, season_rows, short_name, stat_label, stat_scale)
+from dashboard.views.common import (ALL_STATS, add_league_band, add_ranks, fmt_season, fmt_stat,
+                                    gp_note, is_pct, limitations, season_options, season_rows,
+                                    short_name, stat_label, stat_scale)
 
 
 def render(d):
@@ -279,22 +280,15 @@ def _history(d, franchise, team_id):
     theme.section("Any stat over time", "actual",
                   "Solid = this team (NHL data). Dotted = league team average; shaded = league range "
                   "from lowest to highest team (derived).")
-    options = ["oz_pct", "dz_pct", "nz_pct"] + FEATURES
-    stat = st.selectbox("Stat", options, format_func=stat_label, key="te_hist_stat")
+    stat = st.selectbox("Stat", ALL_STATS, format_func=stat_label, key="te_hist_stat")
     scale = stat_scale(stat)
     league = h.groupby("season")[stat].agg(["mean", "min", "max"]).loc[hist["season"]] * scale
     fig = go.Figure()
-    fig.add_scatter(x=xs, y=league["min"], mode="lines", line=dict(width=0), showlegend=False,
-                    hoverinfo="skip")
-    fig.add_scatter(x=xs, y=league["max"], mode="lines", line=dict(width=0), fill="tonexty",
-                    fillcolor="rgba(144,164,174,0.15)", name="League range", hoverinfo="skip")
-    fig.add_scatter(x=xs, y=league["mean"], mode="lines", name="League average",
-                    line=dict(color=theme.MUTED, dash="dot", width=2),
-                    hovertemplate="League avg %{y:.1f}<extra></extra>")
+    add_league_band(fig, xs, league["mean"], league["min"], league["max"])
     fig.add_scatter(x=xs, y=hist[stat] * scale, mode="lines+markers", name=hist["name"].iloc[-1],
                     line=dict(color=theme.ACTUAL, width=3), marker=dict(size=9),
                     hovertemplate="%{x}: %{y:.1f}<extra></extra>")
-    fig.update_yaxes(title=stat_label(stat) + (" (%)" if scale == 100 or stat in ("oz_pct", "dz_pct", "nz_pct") else ""))
+    fig.update_yaxes(title=stat_label(stat) + (" (%)" if is_pct(stat) else ""))
     theme.chart(fig, 400)
     if stat in FEATURE_INFO:
         st.caption(FEATURE_INFO[stat][2])

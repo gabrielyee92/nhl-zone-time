@@ -3,7 +3,10 @@
 import pandas as pd
 import streamlit as st
 
-from dashboard.data import FEATURE_INFO, TARGET_LABEL, season_label
+from dashboard import theme
+from dashboard.data import FEATURE_INFO, FEATURES, HIGHER_IS_BETTER, TARGET_LABEL, season_label
+
+ALL_STATS = list(TARGET_LABEL) + FEATURES  # zone time first, then the model's team stats
 
 
 def stat_label(col):
@@ -16,13 +19,36 @@ def stat_scale(col):
     return 100 if col in FEATURE_INFO and FEATURE_INFO[col][1] == "share" else 1
 
 
+def is_pct(col):
+    return col in TARGET_LABEL or stat_scale(col) == 100
+
+
 def fmt_stat(col, value):
     """'59.1%' for percentages and zone time, '32.2' for per-game / per-60 counts."""
     if pd.isna(value):
         return "-"
     v = value * stat_scale(col)
-    is_pct = col in TARGET_LABEL or stat_scale(col) == 100
-    return f"{v:.1f}%" if is_pct else f"{v:.1f}"
+    return f"{v:.1f}%" if is_pct(col) else f"{v:.1f}"
+
+
+def stat_source(col):
+    return "NHL EDGE" if col in TARGET_LABEL else "NHL stats"
+
+
+def stat_colorscale(col):
+    """Green = good for the team. Neutral stats (e.g. zone starts) use a single-hue scale."""
+    good_high = HIGHER_IS_BETTER.get(col)
+    return {True: "RdYlGn", False: "RdYlGn_r"}.get(good_high, "Blues")
+
+
+def add_league_band(fig, x, mean, low, high):
+    """League range (lowest to highest team) as a shaded band, plus the league average line."""
+    fig.add_scatter(x=x, y=low, mode="lines", line=dict(width=0), showlegend=False, hoverinfo="skip")
+    fig.add_scatter(x=x, y=high, mode="lines", line=dict(width=0), fill="tonexty",
+                    fillcolor="rgba(144,164,174,0.15)", name="League range", hoverinfo="skip")
+    fig.add_scatter(x=x, y=mean, mode="lines", name="League average",
+                    line=dict(color=theme.MUTED, dash="dot", width=2),
+                    hovertemplate="League avg %{y:.1f}<extra></extra>")
 
 
 def short_name(name):

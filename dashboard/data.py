@@ -49,6 +49,7 @@ FEATURES = list(zm.FEATURES)
 # Which direction is "good", used for ranks and colors. None = neither (style or usage,
 # e.g. more offensive-zone starts reflects how a coach deploys players, not quality).
 HIGHER_IS_BETTER = {
+    "oz_pct": True, "dz_pct": False, "nz_pct": None,
     "corsi_pct": True, "zone_start_pct": None, "faceoff_pct": True, "shots_for_pg": True,
     "shots_against_pg": False, "pp_pct": True, "pk_pct": True, "hits_p60": None,
     "takeaways_p60": True, "giveaways_p60": False, "blocks_p60": None,

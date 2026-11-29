@@ -11,7 +11,7 @@ Built with Streamlit, Plotly and Pandas.
 |---|---|
 | **Overview** | League-wide rankings and comparisons for a chosen season and game situation. |
 | **Team Explorer** | One team, in tabs. **Team stats:** Corsi % (5-on-5), offensive-zone start % (5-on-5), faceoffs (overall and by zone), shots for/against, power play and penalty kill with league ranks, plus league scatter charts. **Zone time:** model view and situation splits. **Season history:** any stat over time vs the league average and range. **Compare:** z-scores against other teams. |
-| **Historical Trends** | Team × season heatmap, team lines over time, season-to-season change, unusual seasons. |
+| **Historical Trends** | Pick any stat (zone time or team stats): league trend, team × season heatmap, team lines over time, season-to-season change with biggest movers, and unusual seasons. |
 | **Prediction Lab** | Model predictions vs actual, end-of-season forecast, accuracy on unseen seasons, and how the model thinks (coefficients and correlations). |
 
 ## Project layout
