@@ -108,8 +108,9 @@ def limitations(d):
   the model treats them separately, so its 2025-26 backtest "prior" for Utah used the league average.
 - **Model, not fact.** Expected values, forecasts and errors are model output. The forecast is
   backtested by rebuilding past seasons as of the same calendar date (not the same number of games),
-  does not use actual zone time to date, and its 80% range is ±1.28 × backtest RMSE and has
-  not been checked for calibration.
+  does not use actual zone time to date, and its 80% range is ±1.28 × backtest RMSE. The Prediction
+  Lab shows how often past results landed inside it; that check uses the same past seasons that set
+  the range's width, so treat it as a sanity check rather than an independent test.
 - **Correlation is not causation.** Coefficients describe association within this data. Several
   predictors overlap (e.g. shot share and shots against), which makes individual coefficients unstable.
 """)

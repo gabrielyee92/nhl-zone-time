@@ -6,7 +6,8 @@ Prediction Lab: everything the model produces, in four tabs.
     Accuracy             - how wrong the model has been on seasons it never saw
     How the model thinks - coefficients, correlations and single-stat relationships
 
-All numbers come from nhl_zone_model.py via dashboard/data.py; this file only draws them.
+All numbers come from nhl_zone_model.py via dashboard/data.py, and all plain-English
+sentences come from dashboard/explain.py; this file only lays them out.
 """
 
 import numpy as np
@@ -14,7 +15,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from dashboard import theme
+from dashboard import explain, theme
 from dashboard.data import FEATURE_INFO, FEATURES, TARGET_LABEL, season_label
 from dashboard.views.common import fmt_season, limitations, season_options, short_name, stat_label
 
@@ -24,6 +25,20 @@ def render(d):
     theme.legend_note()
     target = st.sidebar.radio("Zone", ["oz_pct", "dz_pct"], format_func=TARGET_LABEL.get, key="pl_t")
     m = d["metrics"][target]
+
+    with st.expander("What is this page? (start here)", expanded=False):
+        st.markdown(
+            "This page shows what a statistical model says about **zone time**: how much of each game a "
+            "team spends in its offensive or defensive zone.\n\n"
+            "- **Expected zone time.** The model looks at a team's shots, faceoffs, hits and other stats "
+            "and asks: *how much zone time do teams with stats like these usually get?* Comparing that "
+            "with what actually happened shows who is doing better or worse than their numbers suggest.\n"
+            "- **Season forecast.** A second, simpler model predicts where each team's zone time will "
+            "finish at the end of the season.\n"
+            "- **Accuracy.** Both models are tested on past seasons they never saw, so you can see how "
+            "much to trust them.\n\n"
+            "Blue **ACTUAL** = real NHL data. Orange **MODEL** = a prediction. New terms are explained in "
+            "the glossary at the bottom of the page.")
 
     theme.section("Model accuracy at a glance (leave-one-season-out)", "model",
                   "The model is trained on all completed seasons but one, then graded on the season it "
@@ -37,6 +52,8 @@ def render(d):
                 help="Error from guessing the league average for every team.")
     c[4].metric("Ridge penalty (alpha)", f"{d['alpha'][target]:g}",
                 help="Chosen from 0.1-100 by the same cross-validation.")
+    st.markdown("**In plain English:**\n" + "\n".join(
+        f"- {s}" for s in explain.accuracy_sentences(m, TARGET_LABEL[target])))
 
     tabs = st.tabs(["Predictions", "Season forecast", "Accuracy", "How the model thinks"])
     with tabs[0]:
@@ -47,6 +64,9 @@ def render(d):
         _accuracy(d, target)
     with tabs[3]:
         _model_internals(d, target)
+
+    with st.expander("Glossary"):
+        st.markdown("\n".join(f"- **{term}.** {text}" for term, text in explain.GLOSSARY.items()))
     limitations(d)
 
 
@@ -97,6 +117,33 @@ def _predictions(d, target):
     st.caption(f"A gap smaller than the model's typical error ({m['mae']:.2f} pts) is within normal "
                "noise. Green = better than expected for the team.")
 
+    # ---- one team in words
+    theme.section("Explain one team", "model")
+    past_errors = d["cv"].loc[d["cv"]["target"] == target, "error"].tolist()
+    by_gap = p.reindex(p["diff"].abs().sort_values(ascending=False).index)
+    team = st.selectbox("Team", by_gap["team"].tolist(), key="pl_explain_team",
+                        help="Starts with the team whose gap is largest.")
+    r = p[p["team"] == team].iloc[0]
+    st.markdown(explain.team_prediction(team, r["actual"], r["expected"], tl, m["mae"], m["rmse"],
+                                        past_errors, good_high=is_oz))
+
+    # ---- every team, with a verdict
+    theme.section(f"All predictions, {season_label(cur, cur)}", "model",
+                  "Actual = NHL EDGE. Expected and verdict = model. Sort by clicking a column header.")
+    table = p[["team", "actual", "expected", "diff"]].copy()
+    table["verdict"] = [explain.gap_verdict(g, m["mae"], m["rmse"], is_oz)[0] for g in table["diff"]]
+    table["seconds"] = table["diff"] * explain.SECONDS_PER_POINT
+    st.dataframe(
+        table.sort_values("diff", ascending=not is_oz), hide_index=True, width="stretch",
+        column_config={
+            "team": "Team",
+            "actual": st.column_config.NumberColumn(f"Actual {tl} (EDGE)", format="%.1f%%"),
+            "expected": st.column_config.NumberColumn(f"Expected {tl} (model)", format="%.1f%%"),
+            "diff": st.column_config.NumberColumn("Gap (pts)", format="%+.1f"),
+            "seconds": st.column_config.NumberColumn("Gap (seconds per game)", format="%+.0f"),
+            "verdict": "Verdict",
+        })
+
 
 def _forecast(d, target):
     is_oz, tl = target == "oz_pct", TARGET_LABEL[target]
@@ -106,17 +153,26 @@ def _forecast(d, target):
         st.warning(d.get("forecast_note") or "Forecast unavailable.")
         return
     w = fc["weight"][target]
+    half = 1.28 * fc["rmse"][target]
+    bt = fc["backtest"]
+    bt = bt[bt["target"] == target].copy()
+    covered = explain.coverage(bt["actual"], bt["forecast"], half)
     st.caption(f"Combines last season's actual {tl} (weight ≈ {1 - w:.0%}) with this season's expected "
                f"value so far (≈ {w:.0%}). Backtested on {fc['n_hist']} team-seasons rebuilt as of "
-               f"{fc['as_of'][5:]} (≈{fc['avg_gp']:.0f} games in). Bars = 80% range "
-               f"(±1.28 × RMSE; not calibration-checked).")
+               f"{fc['as_of'][5:]} (≈{fc['avg_gp']:.0f} games in). Bars = 80% range (±{half:.1f} pts). "
+               f"In that backtest, the final value landed inside the range **{covered:.0%}** of the time "
+               "(measured on the same seasons used to set the range's width).")
     t = fc["table"].copy()
     if is_oz:
         t["f"], t["now"], t["lo"], t["hi"] = t["forecast_oz"], t["oz_now"], t["oz_low"], t["oz_high"]
     else:
-        half = 1.28 * fc["rmse"]["dz_pct"]
         t["f"], t["now"] = t["forecast_dz"], t["dz_now"]
         t["lo"], t["hi"] = t["f"] - half, t["f"] + half
+
+    team = st.selectbox("Explain one team's forecast", t.sort_values("f", ascending=not is_oz)["team"].tolist(),
+                        key="pl_fc_team")
+    r = t[t["team"] == team].iloc[0]
+    st.markdown(explain.forecast_sentence(team, r["now"], r["f"], r["lo"], r["hi"], tl, w))
     t = t.sort_values("f", ascending=not is_oz)
     fig = go.Figure()
     fig.add_scatter(y=t["team"], x=t["f"], mode="markers", name="Forecast final (model)",
@@ -140,19 +196,53 @@ def _forecast(d, target):
     fig.update_layout(yaxis=dict(autorange="reversed"))
     fig.update_xaxes(title="Mean absolute error (pts)")
     theme.chart(fig, 260)
-    bt = fc["backtest"]
-    bt = bt[bt["target"] == target]
     r = np.corrcoef(bt["forecast"], bt["actual"])[0, 1]
-    st.caption(f"Forecast backtest: {len(bt)} team-seasons, correlation between forecast and final "
-               f"actual r = {r:.2f}.")
+    others = {k: v for k, v in fc["mae"][target].items() if k != "forecast"}
+    best_other = min(others, key=others.get)
+    st.caption(f"The forecast's typical miss ({fc['mae'][target]['forecast']:.2f} pts) beats the best "
+               f"simpler method, '{best_other}' ({others[best_other]:.2f} pts). Correlation between "
+               f"forecast and final actual: r = {r:.2f} over {len(bt)} team-seasons.")
+
+    theme.section("Forecast results by past season", "model",
+                  "Historical results: the forecast rebuilt for each past season, compared with how teams "
+                  "actually finished.")
+    bt["miss"] = (bt["forecast"] - bt["actual"]).abs()
+    bt["inside"] = bt["miss"] <= half
+    by = bt.groupby("season").agg(mae=("miss", "mean"), inside=("inside", "mean"), n=("miss", "size"))
+    by.index = [season_label(s) for s in by.index]
+    fig = go.Figure(go.Bar(x=by.index, y=by["mae"], marker_color=theme.MODEL,
+                           text=[f"{v:.2f}" for v in by["mae"]], textposition="outside",
+                           customdata=by[["inside", "n"]],
+                           hovertemplate="%{x}<br>Typical miss %{y:.2f} pts<br>Inside 80% range "
+                                         "%{customdata[0]:.0%} of %{customdata[1]} teams<extra></extra>"))
+    fig.update_yaxes(title="Typical miss (pts)")
+    theme.chart(fig, 300)
 
 
 def _accuracy(d, target):
+    cv = d["cv"][d["cv"]["target"] == target].copy()
+    cv["Season"] = cv["season"].map(lambda s: season_label(s))
+    m = d["metrics"][target]
+
+    theme.section("How the model did each past season", "model",
+                  "Historical results: each season predicted by a model trained only on the other seasons.")
+    cv["miss"] = cv["error"].abs()
+    by = cv.groupby("Season")["miss"].mean()
+    fig = go.Figure(go.Bar(x=by.index, y=by.values, marker_color=theme.MODEL,
+                           text=[f"{v:.2f}" for v in by.values], textposition="outside",
+                           hovertemplate="%{x}: typical miss %{y:.2f} pts<extra></extra>"))
+    fig.add_hline(y=m["baseline_mae"], line_dash="dot", line_color=theme.MUTED,
+                  annotation_text="guessing the league average", annotation_position="top left")
+    fig.update_yaxes(title="Typical miss (pts)", range=[0, max(by.max(), m["baseline_mae"]) * 1.25])
+    theme.chart(fig, 320)
+    st.caption(f"Best season: {by.idxmin()} (typical miss {by.min():.2f} pts). Hardest: {by.idxmax()} "
+               f"({by.max():.2f} pts). Every season beats the dotted line ({m['baseline_mae']:.2f} pts)."
+               if (by < m["baseline_mae"]).all() else
+               f"Best season: {by.idxmin()} ({by.min():.2f} pts). Hardest: {by.idxmax()} ({by.max():.2f} pts).")
+
     theme.section("Prediction errors on past seasons", "model",
                   "Cross-validated: each team-season predicted by a model that never saw that season. "
                   "Error = predicted minus actual.")
-    cv = d["cv"][d["cv"]["target"] == target].copy()
-    cv["Season"] = cv["season"].map(lambda s: season_label(s))
     left, mid, right = st.columns(3)
     with left:
         fig = go.Figure(go.Histogram(x=cv["error"], nbinsx=25, marker_color=theme.MODEL))
@@ -203,6 +293,7 @@ def _model_internals(d, target):
                   "predicted zone time for a one-standard-deviation increase in the stat, holding the "
                   "others fixed.")
     par = d["params"][target]
+    st.markdown(explain.top_drivers(par["coef"], stat_label))
     coef = pd.Series(par["coef"]).sort_values(key=np.abs)
     fig = go.Figure(go.Bar(x=coef.values, y=[stat_label(f) for f in coef.index], orientation="h",
                            marker_color=[theme.GOOD if v > 0 else theme.BAD for v in coef.values],

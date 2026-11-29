@@ -12,7 +12,7 @@ Built with Streamlit, Plotly and Pandas.
 | **Overview** | League-wide rankings and comparisons for a chosen season and game situation. |
 | **Team Explorer** | One team, in tabs. **Team stats:** Corsi % (5-on-5), offensive-zone start % (5-on-5), faceoffs (overall and by zone), shots for/against, power play and penalty kill with league ranks, plus league scatter charts. **Zone time:** model view and situation splits. **Season history:** any stat over time vs the league average and range. **Compare:** z-scores against other teams. |
 | **Historical Trends** | Pick any stat (zone time or team stats): league trend, team × season heatmap, team lines over time, season-to-season change with biggest movers, and unusual seasons. |
-| **Prediction Lab** | Model predictions vs actual, end-of-season forecast, accuracy on unseen seasons, and how the model thinks (coefficients and correlations). |
+| **Prediction Lab** | Model predictions vs actual with a plain-English explanation for any team, end-of-season forecast with its 80% range and how often past results landed inside it, accuracy by past season, how the model thinks (coefficients and correlations), and a glossary. |
 
 ## Project layout
 
@@ -26,6 +26,7 @@ Built with Streamlit, Plotly and Pandas.
 | `streamlit_app.py` | App entry point: name, sidebar navigation, data status. |
 | `dashboard/data.py` | The only bridge between the app and the model/APIs. All caching lives here. |
 | `dashboard/theme.py` | Dark theme, Plotly template, ACTUAL / MODEL / DERIVED labels. |
+| `dashboard/explain.py` | Turns model numbers into plain-English sentences and holds the glossary (tested on its own). |
 | `dashboard/views/*.py` | One file per section: `overview`, `team_explorer`, `trends`, `prediction_lab` (+ shared helpers in `common`). |
 | `tests/` | Automated checks: `test_model.py` (model math, dates, cache, team lookup) and `test_pages.py` (every section renders). Run offline. |
 
@@ -94,8 +95,9 @@ for them, and completed seasons are cached permanently.
 - Neutral zone % = 100 − OZ% − DZ%.
 - Arizona Coyotes data ends in 2023-24. Utah Hockey Club (2024-25) and Utah Mammoth (2025-26 on)
   have different NHL team ids; the dashboard links them as one team, the model does not.
-- The forecast is backtested by calendar date, does not use actual zone time to date, and its 80%
-  range (±1.28 × RMSE) has not been calibration-checked.
+- The forecast is backtested by calendar date and does not use actual zone time to date. Its 80%
+  range is ±1.28 × backtest RMSE; past results landed inside it about 77% (OZ) and 82% (DZ) of the
+  time as of November 2026 (the app shows the current figure), measured on the same seasons that set its width (a sanity check, not an independent test).
 - Coefficients show association, not causation; several predictors are strongly correlated.
 - The NHL's Corsi field (`satPct`) is not all-situations (checked against one game's shot attempts),
   and the NHL lists it with its 5-on-5 stats, so it is labelled 5-on-5. Faceoff-by-zone shares are

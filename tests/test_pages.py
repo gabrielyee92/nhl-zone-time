@@ -142,8 +142,21 @@ class TestPages(unittest.TestCase):
         self.assertEqual(at.title[0].value, "Prediction Lab")
         self.assertEqual([t.label for t in at.tabs],
                          ["Predictions", "Season forecast", "Accuracy", "How the model thinks"])
+        text = " ".join(m.value for m in at.markdown)
+        self.assertIn("In plain English", text)
+        self.assertIn("seconds per game", text)                       # accuracy explained
+        self.assertIn("the model expected", text)                     # one team explained
+        self.assertIn("forecast for the end of the regular season", text)
+        self.assertIn("move the prediction most", text)               # top drivers
+        self.assertIn("Glossary", [e.label for e in at.expander])
+        self.assertTrue(any("landed inside the range" in c.value for c in at.caption))
+
+        # Explaining another team and switching to the defensive zone must still work.
+        other = at.selectbox(key="pl_explain_team").options[-1]
+        at.selectbox(key="pl_explain_team").set_value(other)
         at.sidebar.radio(key="pl_t").set_value("dz_pct")
         self._run(at)
+        self.assertIn(other, " ".join(m.value for m in at.markdown))
 
 
 if __name__ == "__main__":
