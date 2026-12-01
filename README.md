@@ -1,4 +1,7 @@
-# Hockey Analytics Hub
+# Yee Hockey Data
+
+Part of Yee Hockey, by [Yee Studios](https://yee-platform.vercel.app/products/hockey).
+Independent project; not affiliated with or endorsed by the NHL or its teams.
 
 A web-based NHL team analytics platform. It shows where the puck spends the game for every team
 (offensive, neutral and defensive zone time from NHL EDGE puck tracking) alongside team stats,

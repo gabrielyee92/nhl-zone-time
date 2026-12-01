@@ -80,7 +80,10 @@ class TestPages(unittest.TestCase):
     def test_app_shell_uses_new_name(self):
         at = self._run(AppTest.from_file(APP, default_timeout=TIMEOUT))
         self.assertEqual(at.title[0].value, "League Overview")
-        self.assertIn("Hockey Analytics Hub", at.sidebar.markdown[0].value)
+        self.assertIn("Yee Hockey Data", at.sidebar.markdown[0].value)
+        captions = " ".join(c.value for c in at.sidebar.caption)
+        self.assertIn("https://yee-platform.vercel.app/products/hockey", captions)
+        self.assertIn("not affiliated with or endorsed by the NHL", captions)
 
     # ---- Player Explorer
     def _clear_player_caches(self):
