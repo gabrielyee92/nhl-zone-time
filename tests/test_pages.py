@@ -85,6 +85,13 @@ class TestPages(unittest.TestCase):
         self.assertIn("https://yee-platform.vercel.app/products/hockey", captions)
         self.assertIn("not affiliated with or endorsed by the NHL", captions)
 
+    def test_app_shell_has_studios_bar(self):
+        at = self._run(AppTest.from_file(APP, default_timeout=TIMEOUT))
+        bars = [m.value for m in at.main.markdown if 'class="studios-bar"' in m.value]
+        self.assertEqual(len(bars), 1)
+        for path in ("/", "/products", "/about", "/contact"):
+            self.assertIn(f'href="https://yee-platform.vercel.app{path}" target="_blank"', bars[0])
+
     # ---- Player Explorer
     def _clear_player_caches(self):
         from dashboard import data

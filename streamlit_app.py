@@ -8,7 +8,6 @@ All data access goes through dashboard/data.py; model logic stays in nhl_zone_mo
 import streamlit as st
 
 APP_NAME = "Yee Hockey Data"
-SITE_URL = "https://yee-platform.vercel.app/products/hockey"
 
 st.set_page_config(page_title=APP_NAME, page_icon="🏒", layout="wide",
                    initial_sidebar_state="expanded")
@@ -19,6 +18,7 @@ from dashboard.views import (overview, player_explorer, prediction_lab, team_exp
 
 theme.register_plotly()
 theme.inject_css()
+theme.studios_bar()
 
 d = data.load()
 
@@ -39,7 +39,7 @@ page = st.navigation(PAGES)
 with st.sidebar:
     st.markdown(f"### 🏒 {APP_NAME}")
     st.caption("NHL team and player analytics, with model predictions clearly labeled.")
-    st.caption(f"[← Yee Hockey at Yee Studios]({SITE_URL})")
+    st.caption(f"[← Yee Hockey at Yee Studios]({theme.SITE_URL}/products/hockey)")
     st.divider()
 
 page.run()
