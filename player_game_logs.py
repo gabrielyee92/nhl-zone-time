@@ -71,11 +71,54 @@ def find_players(query, team=None, season="current"):
     return matches
 
 
+def get_profile(player_id):
+    """Name, position, number, current team and official NHL season totals for one player.
+
+    totals: one row per season, game type (2 = regular season, 3 = playoffs) and team,
+    exactly as the NHL publishes them (a player traded mid-season has one row per team).
+    """
+    d = get_json(f"{WEB_API}/player/{player_id}/landing")
+    totals = []
+    for s in d.get("seasonTotals", []):
+        if s.get("leagueAbbrev") != "NHL":
+            continue
+        row = {k: v for k, v in s.items() if not isinstance(v, dict)}
+        row["team"] = (s.get("teamName") or {}).get("default", "")
+        totals.append(row)
+    return {"id": player_id, "name": f"{d['firstName']['default']} {d['lastName']['default']}",
+            "position": d.get("position"), "number": d.get("sweaterNumber"),
+            "team": d.get("currentTeamAbbrev"), "totals": totals}
+
+
 def get_player(player_id):
     """Name, position and current team for one player id."""
-    d = get_json(f"{WEB_API}/player/{player_id}/landing")
-    return {"id": player_id, "name": f"{d['firstName']['default']} {d['lastName']['default']}",
-            "position": d.get("position"), "team": d.get("currentTeamAbbrev")}
+    p = get_profile(player_id)
+    return {k: p[k] for k in ("id", "name", "position", "team")}
+
+
+def career_by_season(totals, game_type=2):
+    """Official season totals combined into one row per season (traded players' teams added up).
+
+    Counting stats are summed; save % is recalculated from the summed shots and goals.
+    """
+    seasons = {}
+    for t in totals:
+        if t.get("gameTypeId") != game_type:
+            continue
+        s = seasons.setdefault(t["season"], {"season": t["season"], "teams": []})
+        if t.get("team") and t["team"] not in s["teams"]:
+            s["teams"].append(t["team"])
+        for key in ("gamesPlayed", "goals", "assists", "points", "plusMinus", "pim", "powerPlayPoints",
+                    "shots", "wins", "losses", "otLosses", "shotsAgainst", "goalsAgainst", "shutouts"):
+            if t.get(key) is not None:
+                s[key] = s.get(key, 0) + t[key]
+    rows = []
+    for s in sorted(seasons.values(), key=lambda r: r["season"]):
+        s["teams"] = " / ".join(s["teams"])
+        sa = s.get("shotsAgainst")
+        s["savePct"] = (sa - s.get("goalsAgainst", 0)) / sa if sa else None  # calculated
+        rows.append(s)
+    return rows
 
 
 # --------------------------------------------------------------------------- game logs

@@ -1,5 +1,5 @@
 """
-Hockey Analytics Hub - Streamlit app.
+Yee Hockey Data - Streamlit app.
 
 Run locally:   streamlit run streamlit_app.py
 All data access goes through dashboard/data.py; model logic stays in nhl_zone_model.py.
@@ -7,13 +7,15 @@ All data access goes through dashboard/data.py; model logic stays in nhl_zone_mo
 
 import streamlit as st
 
-APP_NAME = "Hockey Analytics Hub"
+APP_NAME = "Yee Hockey Data"
+SITE_URL = "https://yee-platform.vercel.app/products/hockey"
 
 st.set_page_config(page_title=APP_NAME, page_icon="🏒", layout="wide",
                    initial_sidebar_state="expanded")
 
 from dashboard import data, theme  # noqa: E402
-from dashboard.views import overview, prediction_lab, team_explorer, trends  # noqa: E402
+from dashboard.views import (overview, player_explorer, prediction_lab, team_explorer,  # noqa: E402
+                             trends)
 
 theme.register_plotly()
 theme.inject_css()
@@ -25,6 +27,8 @@ PAGES = [
             url_path="overview", default=True),
     st.Page(lambda: team_explorer.render(d), title="Team Explorer", icon=":material/search:",
             url_path="team"),
+    st.Page(lambda: player_explorer.render(d), title="Player Explorer", icon=":material/person:",
+            url_path="player"),
     st.Page(lambda: trends.render(d), title="Historical Trends", icon=":material/timeline:",
             url_path="trends"),
     st.Page(lambda: prediction_lab.render(d), title="Prediction Lab", icon=":material/science:",
@@ -34,7 +38,8 @@ page = st.navigation(PAGES)
 
 with st.sidebar:
     st.markdown(f"### 🏒 {APP_NAME}")
-    st.caption("NHL team analytics from EDGE puck tracking, with model predictions clearly labeled.")
+    st.caption("NHL team and player analytics, with model predictions clearly labeled.")
+    st.caption(f"[← Yee Hockey at Yee Studios]({SITE_URL})")
     st.divider()
 
 page.run()
@@ -50,3 +55,4 @@ with st.sidebar:
     if st.button("Refresh data now", width="stretch"):
         data.refresh_live()
         st.rerun()
+    st.caption("Independent project, not affiliated with or endorsed by the NHL or its teams.")

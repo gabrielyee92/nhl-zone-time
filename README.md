@@ -1,4 +1,7 @@
-# Hockey Analytics Hub
+# Yee Hockey Data
+
+Part of Yee Hockey, by [Yee Studios](https://yee-platform.vercel.app/products/hockey).
+Independent project; not affiliated with or endorsed by the NHL or its teams.
 
 A web-based NHL team analytics platform. It shows where the puck spends the game for every team
 (offensive, neutral and defensive zone time from NHL EDGE puck tracking) alongside team stats,
@@ -11,6 +14,7 @@ Built with Streamlit, Plotly and Pandas.
 |---|---|
 | **Overview** | League-wide rankings and comparisons for a chosen season and game situation. |
 | **Team Explorer** | One team, in tabs. **Team stats:** Corsi % (5-on-5), offensive-zone start % (5-on-5), faceoffs (overall and by zone), shots for/against, power play and penalty kill with league ranks, plus league scatter charts. **Zone time:** model view and situation splits. **Season history:** any stat over time vs the league average and range. **Compare:** z-scores against other teams. |
+| **Player Explorer** | Pick a team, then a player (skater or goalie). **Season:** totals, rates and game-by-game charts with a rolling average. **Game log:** every game, downloadable. **Career:** official NHL season-by-season totals. All NHL data or simple calculations from it; there is no player model. |
 | **Historical Trends** | Pick any stat (zone time or team stats): league trend, team × season heatmap, team lines over time, season-to-season change with biggest movers, and unusual seasons. |
 | **Prediction Lab** | Model predictions vs actual with a plain-English explanation for any team, end-of-season forecast with its 80% range and how often past results landed inside it, accuracy by past season, how the model thinks (coefficients and correlations), and a glossary. |
 
@@ -22,13 +26,13 @@ Built with Streamlit, Plotly and Pandas.
 | `nhl_zone_model.py` | Builds the training data (2021-22 onward), fits the ridge model, validates it, predicts the current season and forecasts end-of-season values. `fit_all()` returns everything as data; `main()` prints it. |
 | `nhl_zone_live.py` | Re-runs everything when EDGE updates (watch mode or `--once` for Task Scheduler). |
 | `nhl_zone_excel.py` | Builds the Excel workbook with charts. |
-| `player_game_logs.py` | Finds a player (name, accents optional, or `--id`) and prints their game-by-game stats for a season with a summary; `--csv` saves every game. Skaters and goalies. Not part of the web app yet. Example: `python player_game_logs.py mcdavid --last 20`. |
+| `player_game_logs.py` | Finds a player (name, accents optional, or `--id`) and prints their game-by-game stats for a season with a summary; `--csv` saves every game. Skaters and goalies. Also powers the app's Player Explorer section. Example: `python player_game_logs.py mcdavid --last 20`. |
 | `zone_model_cache.json` | Downloaded data for completed seasons. **Commit this**: the dashboard reads it so it doesn't re-download history. |
 | `streamlit_app.py` | App entry point: name, sidebar navigation, data status. |
 | `dashboard/data.py` | The only bridge between the app and the model/APIs. All caching lives here. |
 | `dashboard/theme.py` | Dark theme, Plotly template, ACTUAL / MODEL / DERIVED labels. |
 | `dashboard/explain.py` | Turns model numbers into plain-English sentences and holds the glossary (tested on its own). |
-| `dashboard/views/*.py` | One file per section: `overview`, `team_explorer`, `trends`, `prediction_lab` (+ shared helpers in `common`). |
+| `dashboard/views/*.py` | One file per section: `overview`, `team_explorer`, `player_explorer`, `trends`, `prediction_lab` (+ shared helpers in `common`). |
 | `tests/` | Automated checks: `test_model.py` (model math, dates, cache, team lookup) and `test_pages.py` (every section renders). Run offline. |
 
 ## Run the tests
@@ -37,7 +41,7 @@ Built with Streamlit, Plotly and Pandas.
 python -m unittest discover tests
 ```
 
-All 40 tests run offline in about 15-30 seconds. Run them before every commit.
+All tests run offline in about 15-30 seconds. Run them before every commit.
 
 ## Run the app locally
 

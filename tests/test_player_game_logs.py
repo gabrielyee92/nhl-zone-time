@@ -135,6 +135,46 @@ class TestNhlRequests(unittest.TestCase):
         self.assertEqual(pgl.get_player(11)["name"], "Tim Stützle")
 
 
+class TestCareer(unittest.TestCase):
+    TOTALS = [  # made-up official-style rows; the player was traded during 2025-26
+        {"season": 20242025, "gameTypeId": 2, "team": "Team A", "gamesPlayed": 80, "goals": 20,
+         "assists": 30, "points": 50},
+        {"season": 20252026, "gameTypeId": 2, "team": "Team A", "gamesPlayed": 40, "goals": 10,
+         "assists": 10, "points": 20},
+        {"season": 20252026, "gameTypeId": 2, "team": "Team B", "gamesPlayed": 42, "goals": 12,
+         "assists": 8, "points": 20},
+        {"season": 20252026, "gameTypeId": 3, "team": "Team B", "gamesPlayed": 6, "goals": 1,
+         "assists": 2, "points": 3},
+    ]
+
+    def test_traded_season_is_combined(self):
+        rows = pgl.career_by_season(self.TOTALS, game_type=2)
+        self.assertEqual([r["season"] for r in rows], [20242025, 20252026])
+        self.assertEqual(rows[1]["gamesPlayed"], 82)
+        self.assertEqual(rows[1]["points"], 40)
+        self.assertEqual(rows[1]["teams"], "Team A / Team B")
+
+    def test_playoffs_are_separate(self):
+        rows = pgl.career_by_season(self.TOTALS, game_type=3)
+        self.assertEqual([(r["season"], r["points"]) for r in rows], [(20252026, 3)])
+
+    def test_goalie_save_pct_is_recalculated(self):
+        rows = pgl.career_by_season([
+            {"season": 1, "gameTypeId": 2, "team": "A", "shotsAgainst": 100, "goalsAgainst": 10},
+            {"season": 1, "gameTypeId": 2, "team": "B", "shotsAgainst": 100, "goalsAgainst": 6}])
+        self.assertAlmostEqual(rows[0]["savePct"], 184 / 200)
+
+    def test_profile_keeps_only_nhl_rows(self):
+        landing = {"firstName": {"default": "A"}, "lastName": {"default": "B"}, "position": "D",
+                   "sweaterNumber": 4, "currentTeamAbbrev": "AAA", "seasonTotals": [
+                       {"leagueAbbrev": "NHL", "season": 1, "gameTypeId": 2, "teamName": {"default": "Team A"}},
+                       {"leagueAbbrev": "AHL", "season": 0, "gameTypeId": 2, "teamName": {"default": "Farm"}}]}
+        with mock.patch.object(pgl, "get_json", return_value=landing):
+            p = pgl.get_profile(5)
+        self.assertEqual((p["name"], p["number"]), ("A B", 4))
+        self.assertEqual([t["team"] for t in p["totals"]], ["Team A"])
+
+
 class TestOutput(unittest.TestCase):
     def _report(self, player, games):
         out = io.StringIO()

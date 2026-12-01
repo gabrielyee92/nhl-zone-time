@@ -20,6 +20,7 @@ if ROOT not in sys.path:
 
 import nhl_zone_model as zm  # noqa: E402
 import nhl_zone_time as zt   # noqa: E402
+import player_game_logs as pgl  # noqa: E402
 
 LIVE_TTL = 6 * 3600  # seconds; EDGE only updates after games finish
 
@@ -246,8 +247,67 @@ def team_extras(season, current):
     return fn(int(season))
 
 
+# --------------------------------------------------------------------------- players
+# Thin cached wrappers around player_game_logs.py. Each returns None when the NHL can't be
+# reached, so the Player Explorer page can say so instead of crashing.
+
+_OFFLINE = (RuntimeError, KeyError, ValueError)
+
+
+@st.cache_data(ttl=24 * 3600, show_spinner=False)
+def player_teams():
+    """{abbreviation: team name} for current NHL teams, sorted by name."""
+    try:
+        teams = zt.get_current_teams()
+    except _OFFLINE:
+        return None
+    return dict(sorted(((a, t["name"]) for a, t in teams.items()), key=lambda kv: kv[1]))
+
+
+@st.cache_data(ttl=LIVE_TTL, show_spinner="Loading roster...")
+def team_roster(abbrev):
+    try:
+        return pgl.roster(abbrev)
+    except _OFFLINE:
+        return None
+
+
+@st.cache_data(ttl=LIVE_TTL, show_spinner="Loading player...")
+def player_profile(player_id):
+    try:
+        return pgl.get_profile(int(player_id))
+    except _OFFLINE:
+        return None
+
+
+def _game_log(player_id, season, game_type):
+    try:
+        return pgl.get_game_log(int(player_id), int(season), int(game_type))
+    except _OFFLINE:
+        return None
+
+
+@st.cache_data(ttl=None, show_spinner="Loading games...")
+def _game_log_past(player_id, season, game_type):
+    return _game_log(player_id, season, game_type)  # completed seasons never change
+
+
+@st.cache_data(ttl=LIVE_TTL, show_spinner="Loading games...")
+def _game_log_live(player_id, season, game_type):
+    return _game_log(player_id, season, game_type)
+
+
+def player_game_log(player_id, season, game_type, current):
+    """One player's games for a season (None if the NHL can't be reached)."""
+    fn = _game_log_live if int(season) == int(current) else _game_log_past
+    return fn(int(player_id), int(season), int(game_type))
+
+
 def refresh_live():
     load.clear()
     current_situations.clear()
     _details_live.clear()
     _extras_live.clear()
+    team_roster.clear()
+    player_profile.clear()
+    _game_log_live.clear()
